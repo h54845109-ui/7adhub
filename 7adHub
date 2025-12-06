@@ -1,0 +1,228 @@
+local RunService = game:GetService("RunService")
+local Lighting = game:GetService("Lighting")
+local Workspace = game:GetService("Workspace")
+local SoundService = game:GetService("SoundService")
+local Players = game:GetService("Players")
+
+-- قوائم الصور للسماء والخريطة
+local skyboxImages = {
+    107133503467088,  -- الصورة الأولى للسماء
+    80821343050169,   -- الصورة الثانية للسماء
+    112014753691638,  -- الصورة الثالثة للسماء
+    129767745985880,  -- الصورة الرابعة للسماء
+    136844483742918,  -- الصورة الخامسة للسماء
+    115635402073473,  -- الصورة السادسة للسماء
+    86928461193207    -- الصورة السابعة للسماء
+}
+
+local textureImages = {
+    107133503467088,  -- الصورة الأولى للخريطة
+    80821343050169,   -- الصورة الثانية للخريطة
+    112014753691638,  -- الصورة الثالثة للخريطة
+    129767745985880,  -- الصورة الرابعة للخريطة
+    136844483742918,  -- الصورة الخامسة للخريطة
+    115635402073473,  -- الصورة السادسة للخريطة
+    86928461193207    -- الصورة السابعة للخريطة
+}
+
+-- إعدادات الديسكو
+local discoColors = {
+    Color3.fromRGB(255, 0, 0),    -- أحمر
+    Color3.fromRGB(0, 255, 0),    -- أخضر
+    Color3.fromRGB(0, 0, 255),    -- أزرق
+    Color3.fromRGB(255, 255, 0),  -- أصفر
+    Color3.fromRGB(255, 0, 255),  -- وردي
+    Color3.fromRGB(0, 255, 255),  -- سماوي
+    Color3.fromRGB(255, 165, 0)   -- برتقالي
+}
+
+-- إعدادات الصوت
+local SOUND_ID = "rbxassetid://119202700760169"
+local SOUND_VOLUME = 10 -- مستوى الصوت العالي
+local SOUND_PITCH = 1 -- سرعة الصوت
+
+-- إعدادات الرسالة
+local MESSAGE_TEXT = "TEAM TOMAN IS HERE"
+local MESSAGE_COLOR = Color3.fromRGB(255, 0, 0) -- لون أحمر
+local MESSAGE_DURATION = 5 -- ثانية
+
+local currentSkyIndex = 1
+local currentTextureIndex = 1
+local currentColorIndex = 1
+local connection
+local discoSound
+
+-- دالة لعرض الرسالة للجميع
+local function showTeamMessage()
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player:FindFirstChild("PlayerGui") then
+            local gui = Instance.new("ScreenGui")
+            gui.Name = "TeamTomanMessage"
+            gui.ResetOnSpawn = false
+            
+            local textLabel = Instance.new("TextLabel")
+            textLabel.Size = UDim2.new(1, 0, 1, 0)
+            textLabel.Position = UDim2.new(0, 0, 0.4, 0)
+            textLabel.Text = MESSAGE_TEXT
+            textLabel.TextColor3 = MESSAGE_COLOR
+            textLabel.TextScaled = true
+            textLabel.Font = Enum.Font.GothamBlack
+            textLabel.BackgroundTransparency = 1
+            textLabel.ZIndex = 10
+            
+            -- تأثير تكبير وتصغير النص
+            textLabel.TextSize = 10
+            local grow = true
+            local connection
+            connection = RunService.Heartbeat:Connect(function(dt)
+                if grow then
+                    textLabel.TextSize = textLabel.TextSize + 50 * dt
+                    if textLabel.TextSize >= 50 then
+                        grow = false
+                    end
+                else
+                    textLabel.TextSize = textLabel.TextSize - 20 * dt
+                    if textLabel.TextSize <= 30 then
+                        grow = true
+                    end
+                end
+            end)
+            
+            textLabel.Parent = gui
+            gui.Parent = player.PlayerGui
+            
+            -- إزالة الرسالة بعد المدة المحددة
+            delay(MESSAGE_DURATION, function()
+                if connection then
+                    connection:Disconnect()
+                end
+                gui:Destroy()
+            end)
+        end
+    end
+end
+
+-- دالة لإنشاء وتشغيل الصوت
+local function setupSound()
+    for _, sound in ipairs(SoundService:GetChildren()) do
+        if sound:IsA("Sound") then
+            sound:Destroy()
+        end
+    end
+    
+    discoSound = Instance.new("Sound")
+    discoSound.SoundId = SOUND_ID
+    discoSound.Volume = SOUND_VOLUME
+    discoSound.Pitch = SOUND_PITCH
+    discoSound.Looped = true
+    discoSound.Parent = SoundService
+    discoSound:Play()
+end
+
+-- دالة لتغيير السماء
+local function changeSkybox()
+    for _, obj in pairs(Lighting:GetChildren()) do
+        if obj:IsA("Sky") then
+            obj:Destroy()
+        end
+    end
+
+    local newSky = Instance.new("Sky")
+    newSky.SkyboxBk = "rbxassetid://" .. skyboxImages[currentSkyIndex]
+    newSky.SkyboxDn = "rbxassetid://" .. skyboxImages[currentSkyIndex]
+    newSky.SkyboxFt = "rbxassetid://" .. skyboxImages[currentSkyIndex]
+    newSky.SkyboxLf = "rbxassetid://" .. skyboxImages[currentSkyIndex]
+    newSky.SkyboxRt = "rbxassetid://" .. skyboxImages[currentSkyIndex]
+    newSky.SkyboxUp = "rbxassetid://" .. skyboxImages[currentSkyIndex]
+    newSky.Parent = Lighting
+
+    currentSkyIndex = currentSkyIndex % #skyboxImages + 1
+end
+
+-- دالة لتغيير نسيج الخريطة
+local function changeMapTextures()
+    local parts = Workspace:GetDescendants()
+    
+    for _, part in ipairs(parts) do
+        if part:IsA("BasePart") then
+            if not part:FindFirstChildOfClass("Texture") then
+                local texture = Instance.new("Texture")
+                texture.Parent = part
+            end
+            
+            local texture = part:FindFirstChildOfClass("Texture")
+            if texture then
+                texture.Texture = "rbxassetid://" .. textureImages[currentTextureIndex]
+                texture.StudsPerTileU = 5
+                texture.StudsPerTileV = 5
+                texture.Face = "Top"
+            end
+        end
+    end
+
+    currentTextureIndex = currentTextureIndex % #textureImages + 1
+end
+
+-- دالة لتأثير الديسكو
+local function changeDiscoLights()
+    Lighting.Ambient = discoColors[currentColorIndex]
+    Lighting.OutdoorAmbient = discoColors[currentColorIndex]
+    Lighting.ColorShift_Bottom = discoColors[currentColorIndex]
+    Lighting.ColorShift_Top = discoColors[currentColorIndex]
+    
+    currentColorIndex = currentColorIndex % #discoColors + 1
+end
+
+-- الدالة الرئيسية
+local function runEffects()
+    changeSkybox()
+    changeMapTextures()
+    changeDiscoLights()
+end
+
+-- بدء وضع الديسكو
+local function startDiscoMode()
+    if connection then
+        connection:Disconnect()
+    end
+    
+    -- عرض رسالة الفريق
+    showTeamMessage()
+    
+    -- تشغيل الصوت
+    setupSound()
+    
+    -- بدء التأثيرات
+    connection = RunService.Heartbeat:Connect(function()
+        runEffects()
+        task.wait(1) -- تغيير كل ثانية
+    end)
+end
+
+-- إيقاف وضع الديسكو
+local function stopDiscoMode()
+    if connection then
+        connection:Disconnect()
+        connection = nil
+    end
+    
+    -- إيقاف الصوت
+    if discoSound then
+        discoSound:Stop()
+        discoSound:Destroy()
+    end
+    
+    -- إعادة الإضاءة إلى الوضع الطبيعي
+    Lighting.Ambient = Color3.fromRGB(127, 127, 127)
+    Lighting.OutdoorAmbient = Color3.fromRGB(127, 127, 127)
+    Lighting.ColorShift_Bottom = Color3.new(1, 1, 1)
+    Lighting.ColorShift_Top = Color3.new(1, 1, 1)
+end
+
+-- بدء التشغيل التلقائي
+startDiscoMode()
+
+-- إيقاف التشغيل عند إغلاق اللعبة
+game:BindToClose(function()
+    stopDiscoMode()
+end)
